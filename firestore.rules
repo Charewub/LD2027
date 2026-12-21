@@ -13,13 +13,26 @@ service cloud.firestore {
         d.title is string && d.title.size() > 0 && d.title.size() <= 100 &&
         d.open is bool && d.createdAt is timestamp;
     }
-    function controlShape(d) {
-      return d.keys().hasAll(['mode','minNew','maxRuns','requestId']) &&
-        d.keys().hasOnly(['mode','minNew','maxRuns','requestId']) &&
-        d.mode in ['manual','auto','batch'] &&
-        d.minNew is int && d.minNew >= 1 && d.minNew <= 100 &&
-        d.maxRuns is int && d.maxRuns >= 1 && d.maxRuns <= 100 &&
-        d.requestId is string && d.requestId.size() <= 64;
+    function groupShape(g) {
+      return g is map && g.keys().hasAll(['themes','unclassified']) &&
+        g.keys().hasOnly(['themes','unclassified']) &&
+        g.themes is list && g.themes.size() <= 120 &&
+        g.unclassified is list && g.unclassified.size() <= 1000;
+    }
+    function analysisShape(d, sid) {
+      return d.keys().hasAll(['format','sessionId','snapshotId','responseIds','processedCount','status','groups','keyInsights','suggestedProjects','updatedAt','publishedBy']) &&
+        d.keys().hasOnly(['format','sessionId','snapshotId','responseIds','processedCount','status','groups','keyInsights','suggestedProjects','updatedAt','publishedBy']) &&
+        d.format == 'collective-voice-analysis-v1' && d.sessionId == sid &&
+        d.snapshotId is string && d.snapshotId.matches('[0-9a-f]{64}') &&
+        d.responseIds is list && d.responseIds.size() >= 1 &&
+        d.responseIds.size() <= 1000 && d.processedCount == d.responseIds.size() &&
+        d.status == 'done' &&
+        d.groups is map && d.groups.keys().hasAll(['start','stop','continue']) &&
+        d.groups.keys().hasOnly(['start','stop','continue']) &&
+        groupShape(d.groups.start) && groupShape(d.groups.stop) && groupShape(d.groups.continue) &&
+        d.keyInsights is list && d.keyInsights.size() <= 5 &&
+        d.suggestedProjects is list && d.suggestedProjects.size() <= 5 &&
+        d.updatedAt == request.time && d.publishedBy == request.auth.uid;
     }
     match /admins/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
@@ -50,12 +63,14 @@ service cloud.firestore {
       }
       match /settings/control {
         allow read: if admin();
-        allow create, update: if admin() && controlShape(request.resource.data);
+        allow create, update: if false; // Retired processing queue
         allow delete: if false;
       }
       match /analysis/current {
         allow read: if admin();
-        allow write: if false; // Apps Script writes via OAuth IAM only
+        allow create, update: if admin() && analysisShape(request.resource.data, sid) &&
+          exists(/databases/$(database)/documents/sessions/$(sid));
+        allow delete: if false;
       }
     }
     match /{document=**} { allow read, write: if false; }
