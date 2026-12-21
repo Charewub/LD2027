@@ -1,7 +1,6 @@
-// Firebase Web App configuration is public identification, not a server secret.
-// Do not put Gemini API keys, OAuth tokens, or service account JSON here.
+// หากตั้ง Firebase ไว้แล้ว ให้ใช้ config.js เดิมของคุณ ไม่ต้องวางทับไฟล์นี้
+// Firebase Web API key identifies the project; access is controlled by rules.
 export const config = {
-  demo: true, // set false after completing SETUP.md
   firebase: {
     apiKey: "YOUR_FIREBASE_WEB_API_KEY",
     authDomain: "YOUR_PROJECT.firebaseapp.com",

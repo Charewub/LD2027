@@ -7,6 +7,9 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
         get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.enabled == true;
     }
+    function openActivity(sid) {
+      return request.auth != null && sid == 'ld-project-2027';
+    }
     function validText(s) { return s is string && s.size() <= 600; }
     function sessionShape(d) {
       return d.keys().hasOnly(['title','open','createdAt']) &&
@@ -41,14 +44,15 @@ service cloud.firestore {
     match /sessions/{sid} {
       allow get: if request.auth != null;
       allow list: if admin();
-      allow create: if admin() && sessionShape(request.resource.data) &&
+      allow create: if (admin() || openActivity(sid)) && sessionShape(request.resource.data) &&
         request.resource.data.createdAt == request.time;
-      allow update: if admin() && sessionShape(request.resource.data) &&
+      allow update: if (admin() || openActivity(sid)) && sessionShape(request.resource.data) &&
+        (admin() || request.resource.data.title == resource.data.title) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open','title']);
       allow delete: if false;
       match /responses/{uid} {
-        allow get: if admin() || (request.auth != null && request.auth.uid == uid);
-        allow list: if admin();
+        allow get: if admin() || openActivity(sid) || (request.auth != null && request.auth.uid == uid);
+        allow list: if admin() || openActivity(sid);
         allow create: if request.auth != null && request.auth.uid == uid &&
           get(/databases/$(database)/documents/sessions/$(sid)).data.open == true &&
           request.resource.data.keys().hasOnly(['start','stop','continue','createdAt']) &&
@@ -67,8 +71,8 @@ service cloud.firestore {
         allow delete: if false;
       }
       match /analysis/current {
-        allow read: if admin();
-        allow create, update: if admin() && analysisShape(request.resource.data, sid) &&
+        allow read: if admin() || openActivity(sid);
+        allow create, update: if (admin() || openActivity(sid)) && analysisShape(request.resource.data, sid) &&
           exists(/databases/$(database)/documents/sessions/$(sid));
         allow delete: if false;
       }
