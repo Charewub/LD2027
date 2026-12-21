@@ -8,4 +8,6 @@ const firebaseConfig = {
   messagingSenderId: "619385826940",
   appId: "1:619385826940:web:312951e65673ae5d5fa3f9",
   measurementId: "G-B14TNF6XHM"
+};
+
 export { firebaseConfig };
